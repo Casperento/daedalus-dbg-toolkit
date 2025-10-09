@@ -13,6 +13,7 @@ LIT_RESULTS="$HOME/lit-results"
 WORKERS=10
 TIMEOUT=120
 CLEAN=false
+SPEC=false
 
 usage() {
   cat <<EOF
@@ -21,6 +22,7 @@ Usage: $(basename "$0") [options]
 Options:
   -h, --help               Show this help message and exit
   -c, --clean              Clean build directories before building
+  -s, --spec               Execute SPEC2017 experiment
   -w, --workers <n>        Number of parallel workers (default: $WORKERS)
   -t, --timeout <n>        Timeout to set for LIT (default $TIMEOUT)
   --llvm-project <path>    Path to LLVM project (default: $LLVM_PROJECT)
@@ -31,7 +33,7 @@ EOF
 }
 
 # Parse arguments
-if ! PARSED=$(getopt -o hcub:w:t: --long help,clean,workers:,timeout:,llvm-project:,llvm-test-suite:,errors-dbg:,lit-results: -n "$(basename "$0")" -- "$@"); then
+if ! PARSED=$(getopt -o hcsub:w:t: --long help,clean,spec,workers:,timeout:,llvm-project:,llvm-test-suite:,errors-dbg:,lit-results: -n "$(basename "$0")" -- "$@"); then
   usage; exit 1
 fi
 eval set -- "$PARSED"
@@ -39,6 +41,7 @@ while true; do
   case "$1" in
     -h|--help) usage; exit 0;;
     -c|--clean) CLEAN=true; shift;;
+    -s|--spec) SPEC=true; shift;;
     -w|--workers) WORKERS="$2"; shift 2;;
     -t|--timeout) TIMEOUT="$2"; shift 2;;
     --llvm-project) LLVM_PROJECT="$2"; shift 2;;
@@ -70,6 +73,24 @@ echo "$script_start_time" > "$ERRORS_DBG/experiment-start-time.log"
 # Build LLVM test suite
 echo "Building LLVM test suite with IROutliner pass..."
 # iroutliner configuration
+
+if [[ $SPEC == true ]]; then
+# SPEC2017 configuration
+ cmake -G Ninja \
+   -DCMAKE_C_COMPILER=clang \
+   -DCMAKE_CXX_COMPILER=clang++ \
+   -DCMAKE_C_FLAGS="-flto" \
+   -DCMAKE_CXX_FLAGS="-flto" \
+   -DCMAKE_EXE_LINKER_FLAGS="-flto -fuse-ld=lld -Wl,--plugin-opt=-lto-embed-bitcode=post-merge-pre-opt" \
+   -DTEST_SUITE_COLLECT_INSTCOUNT=ON \
+   -DTEST_SUITE_SELECTED_PASSES=iroutliner \
+   -DTEST_SUITE_SUBDIRS=External \
+   -DTEST_SUITE_SPEC2017_ROOT="$LLVM_TEST_SUITE/test-suite-externals/speccpu2017" \
+   -DTEST_SUITE_RUN_TYPE=train \
+   -C "$LLVM_TEST_SUITE/cmake/caches/Os.cmake" \
+   -S "$LLVM_TEST_SUITE" \
+   -B "$LLVM_TEST_SUITE/build"
+else
 cmake -G Ninja \
  -DCMAKE_C_COMPILER=clang \
  -DCMAKE_CXX_COMPILER=clang++ \
@@ -83,22 +104,7 @@ cmake -G Ninja \
  -C "$LLVM_TEST_SUITE/cmake/caches/Os.cmake" \
  -S "$LLVM_TEST_SUITE" \
  -B "$LLVM_TEST_SUITE/build"
-
-# SPEC2017 configuration
-# cmake -G Ninja \
-#   -DCMAKE_C_COMPILER=clang \
-#   -DCMAKE_CXX_COMPILER=clang++ \
-#   -DCMAKE_C_FLAGS="-flto" \
-#   -DCMAKE_CXX_FLAGS="-flto" \
-#   -DCMAKE_EXE_LINKER_FLAGS="-flto -fuse-ld=lld -Wl,--plugin-opt=-lto-embed-bitcode=post-merge-pre-opt" \
-#   -DTEST_SUITE_COLLECT_INSTCOUNT=ON \
-#   -DTEST_SUITE_SELECTED_PASSES=iroutliner \
-#   -DTEST_SUITE_SUBDIRS=External \
-#   -DTEST_SUITE_SPEC2017_ROOT="$LLVM_TEST_SUITE/test-suite-externals/speccpu2017" \
-#   -DTEST_SUITE_RUN_TYPE=train \
-#   -C "$LLVM_TEST_SUITE/cmake/caches/Os.cmake" \
-#   -S "$LLVM_TEST_SUITE" \
-#   -B "$LLVM_TEST_SUITE/build"
+fi
 
 # Allow build errors but continue
 if ! cmake --build "$LLVM_TEST_SUITE/build" -- -k 0 -j "$WORKERS"; then
