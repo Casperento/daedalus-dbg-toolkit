@@ -32,6 +32,7 @@ WORKERS=10
 TIMEOUT=120
 CLEAN=false
 UPGRADE=false
+SPEC=false
 
 usage() {
   cat <<EOF
@@ -41,6 +42,7 @@ Options:
   -h, --help               Show this help message and exit
   -c, --clean              Clean build directories before building
   -u, --upgrade            Fetch and pull latest Daedalus commits
+  -s, --spec               Execute SPEC2017 experiment
   -b, --branch <name>      Checkout this Daedalus branch (default: $DAEDALUS_BRANCH)
   -w, --workers <n>        Number of parallel workers (default: $WORKERS)
   -t, --timeout <n>        Timeout to set for LIT (default $TIMEOUT)
@@ -70,6 +72,7 @@ while true; do
     -h|--help) usage; exit 0;;
     -c|--clean) CLEAN=true; shift;;
     -u|--upgrade) UPGRADE=true; shift;;
+    -s|--spec) SPEC=true; shift;;
     -b|--branch) DAEDALUS_BRANCH="$2"; shift 2;;
     -w|--workers) WORKERS="$2"; shift 2;;
     -t|--timeout) TIMEOUT="$2"; shift 2;;
@@ -134,81 +137,71 @@ if [[ ${MAX_SLICE_PARAMS} != 0 ]] || [[ ${MAX_SLICE_SIZE} != 0 ]] || [[ ${MAX_SL
 fi
 
 if [[ $MAX_ARGS_SET == true ]]; then
-  cmake -G Ninja \
-    -DCMAKE_C_COMPILER=clang \
-    -DCMAKE_CXX_COMPILER=clang++ \
-    -DCMAKE_C_FLAGS="-flto" \
-    -DCMAKE_CXX_FLAGS="-flto" \
-    -DCMAKE_EXE_LINKER_FLAGS="-flto -fuse-ld=lld -Wl,--plugin-opt=-lto-embed-bitcode=post-merge-pre-opt" \
-    -DTEST_SUITE_COLLECT_INSTCOUNT=ON \
-    -DTEST_SUITE_SELECTED_PASSES=daedalus \
-    -DTEST_SUITE_PASSES_ARGS=-load-pass-plugin=$DAEDALUS/build/lib/libdaedalus.so\;-max-slice-params=$MAX_SLICE_PARAMS\;-max-slice-size=$MAX_SLICE_SIZE\;-max-slice-users=$MAX_SLICE_USERS \
-    "-DTEST_SUITE_SUBDIRS=SingleSource;MultiSource" \
-    -C "$LLVM_TEST_SUITE/cmake/caches/Os.cmake" \
-    -S "$LLVM_TEST_SUITE" -B "$LLVM_TEST_SUITE/build"
-
-  # SPEC2017 configuration
-  # cmake -G Ninja \
-  #   -DCMAKE_C_COMPILER=clang \
-  #   -DCMAKE_CXX_COMPILER=clang++ \
-  #   -DCMAKE_C_FLAGS="-flto" \
-  #   -DCMAKE_CXX_FLAGS="-flto" \
-  #   -DCMAKE_EXE_LINKER_FLAGS="-flto -fuse-ld=lld -Wl,--plugin-opt=-lto-embed-bitcode=post-merge-pre-opt" \
-  #   -DTEST_SUITE_COLLECT_INSTCOUNT=ON \
-  #   -DTEST_SUITE_SELECTED_PASSES=daedalus \
-  #   -DTEST_SUITE_PASSES_ARGS="-load-pass-plugin=$DAEDALUS/build/lib/libdaedalus.so;-max-slice-params=$MAX_SLICE_PARAMS;-max-slice-size=$MAX_SLICE_SIZE;-max-slice-users=$MAX_SLICE_USERS" \
-  #   -DTEST_SUITE_SUBDIRS=External \
-  #   "-DTEST_SUITE_SPEC2017_ROOT=$LLVM_TEST_SUITE/test-suite-externals/speccpu2017" \
-  #   -DTEST_SUITE_RUN_TYPE=train \
-  #   -C "$LLVM_TEST_SUITE/cmake/caches/Os.cmake" \
-  #   -S "$LLVM_TEST_SUITE" \
-  #   -B "$LLVM_TEST_SUITE/build"
+  if [[ $SPEC == true ]]; then
+    # SPEC2017 configuration
+    cmake -G Ninja \
+       -DCMAKE_C_COMPILER=clang \
+       -DCMAKE_CXX_COMPILER=clang++ \
+       -DCMAKE_C_FLAGS="-flto" \
+       -DCMAKE_CXX_FLAGS="-flto" \
+       -DCMAKE_EXE_LINKER_FLAGS="-flto -fuse-ld=lld -Wl,--plugin-opt=-lto-embed-bitcode=post-merge-pre-opt" \
+       -DTEST_SUITE_COLLECT_INSTCOUNT=ON \
+       -DTEST_SUITE_SELECTED_PASSES=daedalus \
+       -DTEST_SUITE_PASSES_ARGS="-load-pass-plugin=$DAEDALUS/build/lib/libdaedalus.so;-max-slice-params=$MAX_SLICE_PARAMS;-max-slice-size=$MAX_SLICE_SIZE;-max-slice-users=$MAX_SLICE_USERS" \
+       -DTEST_SUITE_SUBDIRS=External \
+       "-DTEST_SUITE_SPEC2017_ROOT=$LLVM_TEST_SUITE/test-suite-externals/speccpu2017" \
+       -DTEST_SUITE_RUN_TYPE=train \
+       -C "$LLVM_TEST_SUITE/cmake/caches/Os.cmake" \
+       -S "$LLVM_TEST_SUITE" \
+       -B "$LLVM_TEST_SUITE/build"
+  else
+    cmake -G Ninja \
+       -DCMAKE_C_COMPILER=clang \
+       -DCMAKE_CXX_COMPILER=clang++ \
+       -DCMAKE_C_FLAGS="-flto" \
+       -DCMAKE_CXX_FLAGS="-flto" \
+       -DCMAKE_EXE_LINKER_FLAGS="-flto -fuse-ld=lld -Wl,--plugin-opt=-lto-embed-bitcode=post-merge-pre-opt" \
+       -DTEST_SUITE_COLLECT_INSTCOUNT=ON \
+       -DTEST_SUITE_SELECTED_PASSES=daedalus \
+       -DTEST_SUITE_PASSES_ARGS=-load-pass-plugin=$DAEDALUS/build/lib/libdaedalus.so\;-max-slice-params=$MAX_SLICE_PARAMS\;-max-slice-size=$MAX_SLICE_SIZE\;-max-slice-users=$MAX_SLICE_USERS \
+       "-DTEST_SUITE_SUBDIRS=SingleSource;MultiSource" \
+       -C "$LLVM_TEST_SUITE/cmake/caches/Os.cmake" \
+       -S "$LLVM_TEST_SUITE" -B "$LLVM_TEST_SUITE/build"
+  fi
 else
-  cmake -G Ninja \
-    -DCMAKE_C_COMPILER=clang \
-    -DCMAKE_CXX_COMPILER=clang++ \
-    -DCMAKE_C_FLAGS="-flto" \
-    -DCMAKE_CXX_FLAGS="-flto" \
-    -DCMAKE_EXE_LINKER_FLAGS="-flto -fuse-ld=lld -Wl,--plugin-opt=-lto-embed-bitcode=post-merge-pre-opt" \
-    -DTEST_SUITE_COLLECT_INSTCOUNT=ON \
-    -DTEST_SUITE_SELECTED_PASSES=daedalus \
-    -DTEST_SUITE_PASSES_ARGS=-load-pass-plugin=$DAEDALUS/build/lib/libdaedalus.so \
-    "-DTEST_SUITE_SUBDIRS=SingleSource;MultiSource" \
-    -C "$LLVM_TEST_SUITE/cmake/caches/Os.cmake" \
-    -S "$LLVM_TEST_SUITE" \
-    -B "$LLVM_TEST_SUITE/build"
+  if [[ $SPEC == true ]]; then
+     # SPEC2017 configuration
+     cmake -G Ninja \
+       -DCMAKE_C_COMPILER=clang \
+       -DCMAKE_CXX_COMPILER=clang++ \
+       -DCMAKE_C_FLAGS="-flto" \
+       -DCMAKE_CXX_FLAGS="-flto" \
+       -DCMAKE_EXE_LINKER_FLAGS="-flto -fuse-ld=lld -Wl,--plugin-opt=-lto-embed-bitcode=post-merge-pre-opt" \
+       -DTEST_SUITE_COLLECT_INSTCOUNT=ON \
+       -DTEST_SUITE_SELECTED_PASSES=daedalus \
+       -DTEST_SUITE_PASSES_ARGS=-load-pass-plugin="$DAEDALUS/build/lib/libdaedalus.so" \
+       -DTEST_SUITE_SUBDIRS=External \
+       -DTEST_SUITE_SPEC2017_ROOT="$LLVM_TEST_SUITE/test-suite-externals/speccpu2017" \
+       -DTEST_SUITE_RUN_TYPE=train \
+       -C "$LLVM_TEST_SUITE/cmake/caches/Os.cmake" \
+       -S "$LLVM_TEST_SUITE" \
+       -B "$LLVM_TEST_SUITE/build"
 
-  # func-merging configuration
-  #   cmake -G Ninja \
-  # -DCMAKE_C_COMPILER=clang \
-  # -DCMAKE_CXX_COMPILER=clang++ \
-  # -DCMAKE_C_FLAGS="-flto" \
-  # -DCMAKE_CXX_FLAGS="-flto" \
-  # -DCMAKE_EXE_LINKER_FLAGS="-flto -fuse-ld=lld -Wl,--plugin-opt=-lto-embed-bitcode=post-merge-pre-opt" \
-  # -DTEST_SUITE_COLLECT_INSTCOUNT=ON \
-  # -DTEST_SUITE_SELECTED_PASSES=func-merging \
-  # -DTEST_SUITE_PASSES_ARGS= \
-  # "-DTEST_SUITE_SUBDIRS=SingleSource;MultiSource" \
-  # -C "$LLVM_TEST_SUITE/cmake/caches/Os.cmake" \
-  # -S "$LLVM_TEST_SUITE" \
-  # -B "$LLVM_TEST_SUITE/build"
-
-  # SPEC2017 configuration
-  # cmake -G Ninja \
-  #   -DCMAKE_C_COMPILER=clang \
-  #   -DCMAKE_CXX_COMPILER=clang++ \
-  #   -DCMAKE_C_FLAGS="-flto" \
-  #   -DCMAKE_CXX_FLAGS="-flto" \
-  #   -DCMAKE_EXE_LINKER_FLAGS="-flto -fuse-ld=lld -Wl,--plugin-opt=-lto-embed-bitcode=post-merge-pre-opt" \
-  #   -DTEST_SUITE_COLLECT_INSTCOUNT=ON \
-  #   -DTEST_SUITE_SELECTED_PASSES=daedalus \
-  #   -DTEST_SUITE_PASSES_ARGS=-load-pass-plugin="$DAEDALUS/build/lib/libdaedalus.so" \
-  #   -DTEST_SUITE_SUBDIRS=External \
-  #   -DTEST_SUITE_SPEC2017_ROOT="$LLVM_TEST_SUITE/test-suite-externals/speccpu2017" \
-  #   -DTEST_SUITE_RUN_TYPE=train \
-  #   -C "$LLVM_TEST_SUITE/cmake/caches/Os.cmake" \
-  #   -S "$LLVM_TEST_SUITE" \
-  #   -B "$LLVM_TEST_SUITE/build"
+  else
+    cmake -G Ninja \
+       -DCMAKE_C_COMPILER=clang \
+       -DCMAKE_CXX_COMPILER=clang++ \
+       -DCMAKE_C_FLAGS="-flto" \
+       -DCMAKE_CXX_FLAGS="-flto" \
+       -DCMAKE_EXE_LINKER_FLAGS="-flto -fuse-ld=lld -Wl,--plugin-opt=-lto-embed-bitcode=post-merge-pre-opt" \
+       -DTEST_SUITE_COLLECT_INSTCOUNT=ON \
+       -DTEST_SUITE_SELECTED_PASSES=daedalus \
+       -DTEST_SUITE_PASSES_ARGS=-load-pass-plugin=$DAEDALUS/build/lib/libdaedalus.so \
+       "-DTEST_SUITE_SUBDIRS=SingleSource;MultiSource" \
+       -C "$LLVM_TEST_SUITE/cmake/caches/Os.cmake" \
+       -S "$LLVM_TEST_SUITE" \
+       -B "$LLVM_TEST_SUITE/build"
+  fi
 fi
 
 # Allow build errors but continue
