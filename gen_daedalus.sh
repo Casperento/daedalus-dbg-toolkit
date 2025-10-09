@@ -63,7 +63,7 @@ MAX_SLICE_SIZE=0
 MAX_SLICE_USERS=0
 
 # Parse arguments
-if ! PARSED=$(getopt -o hcub:w:t: --long help,clean,upgrade,branch:,workers:,timeout:,llvm-project:,llvm-test-suite:,daedalus:,errors-dbg:,lit-results:,max-slice-params:,max-slice-size:,max-slice-users: -n "$(basename "$0")" -- "$@"); then
+if ! PARSED=$(getopt -o hcusb:w:t: --long help,clean,upgrade,spec,branch:,workers:,timeout:,llvm-project:,llvm-test-suite:,daedalus:,errors-dbg:,lit-results:,max-slice-params:,max-slice-size:,max-slice-users: -n "$(basename "$0")" -- "$@"); then
   usage; exit 1
 fi
 eval set -- "$PARSED"
