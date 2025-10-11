@@ -2,17 +2,15 @@
 #
 # Run the experiment for -Os with Daedalus, IROutliner, and func-merging
 #
-# Usage: ./run-experiment.sh
-#
 
 # Default values
 WORKERS=10
 TIMEOUT=120
 VENV="$HOME/src/github/daedalus-dbg-toolkit/venv"
 LLVM_PROJECT="$HOME/src/github/llvm-project"
-CODE_SIZE="$HOME/src/github/code-size"
 LLVM_TEST_SUITE="$HOME/src/github/llvm-test-suite"
 DAEDALUS="$HOME/src/github/Daedalus"
+DAEDALUS_BRANCH="main"
 ERRORS_DBG="$HOME/src/github/daedalus-dbg-toolkit"
 LIT_RESULTS="$HOME/lit-results"
 
@@ -23,15 +21,15 @@ print_usage() {
   echo "  -t, --timeout <n>        Timeout to set for LIT (default 120)"
   echo "      --venv <path>        Path to Python virtual environment (default: $VENV)"
   echo "      --llvm-project <path>    Path to LLVM project (default: $LLVM_PROJECT)"
-  echo "      --code-size <path>       Path to code size llvm-project (default: $CODE_SIZE)"
   echo "      --llvm-test-suite <path> Path to LLVM test suite (default: $LLVM_TEST_SUITE)"
   echo "      --daedalus <path>        Path to Daedalus project (default: $DAEDALUS)"
+  echo "      --daedalus-branch <branchname>       Branch name for Daedalus (default: main)"
   echo "      --errors-dbg <path>      Directory for LIT log output (default: $ERRORS_DBG)"
   echo "      --lit-results <path>     Directory for LIT results JSON (default: $LIT_RESULTS)"
   echo "  -h, --help              Show this help message"
 }
 
-ARGS=$(getopt -o w:t:h --long workers:,timeout:,venv:,llvm-project:,code-size:,llvm-test-suite:,daedalus:,errors-dbg:,lit-results:,help -n "$0" -- "$@")
+ARGS=$(getopt -o w:t:h --long workers:,timeout:,venv:,llvm-project:,daedalus-branch:,llvm-test-suite:,daedalus:,errors-dbg:,lit-results:,help -n "$0" -- "$@")
 if [ $? -ne 0 ]; then
   print_usage
   exit 1
@@ -55,8 +53,8 @@ while true; do
     LLVM_PROJECT="$2"
     shift 2
     ;;
-  --code-size)
-    CODE_SIZE="$2"
+  --daedalus-branch)
+    DAEDALUS_BRANCH="$2"
     shift 2
     ;;
   --llvm-test-suite)
@@ -108,7 +106,7 @@ fi
   --lit-results "$LIT_RESULTS"
 
 # Daedalus setup and running
-./gen_daedalus.sh -b main -u -c --max-slice-params 1 --max-slice-size 20 --max-slice-users 10 \
+./gen_daedalus.sh -b "$DAEDALUS_BRANCH" -u -c --max-slice-params 1 --max-slice-size 20 --max-slice-users 10 \
   -w "$WORKERS" -t "$TIMEOUT" \
   --llvm-project "$LLVM_PROJECT" \
   --llvm-test-suite "$LLVM_TEST_SUITE" \
@@ -117,7 +115,6 @@ fi
   --lit-results "$LIT_RESULTS"
 
 # IROutliner setup and running
-
 ./gen_iro.sh -c -w "$WORKERS" -t "$TIMEOUT" \
   --llvm-project "$LLVM_PROJECT" \
   --llvm-test-suite "$LLVM_TEST_SUITE" \
@@ -125,8 +122,6 @@ fi
   --lit-results "$LIT_RESULTS"
 
 # func-merging setup and running
-# export PATH="$CODE_SIZE/build/bin:$PATH"
-
 ./gen_fm.sh -c -w "$WORKERS" -t "$TIMEOUT" \
   --llvm-project "$LLVM_PROJECT" \
   --llvm-test-suite "$LLVM_TEST_SUITE" \
@@ -143,6 +138,6 @@ python "$LLVM_TEST_SUITE/utils/compare.py" \
   "$LIT_RESULTS/baseline.json" \
   "$LIT_RESULTS/iroutliner.json" \
   "$LIT_RESULTS/func-merging.json" \
-  "$LIT_RESULTS/daedalus.json" >comp-Os-fm-iro-daedalus.txt
+  "$LIT_RESULTS/daedalus.json" > comp-Os-fm-iro-daedalus.txt
 
 printf "Comparison report generated: %s\n" "$(realpath comp-Os-fm-iro-daedalus.txt)"
