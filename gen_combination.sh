@@ -232,6 +232,6 @@ echo "Extracting errors..."
   --plugin-dir "$DAEDALUS/build/lib" \
   --results-dir "$LIT_RESULTS" \
   --clear \
-  --selected-passes "$SEL_PASSES_STR"
+  --selected-passes "$SELECTED_PASSES"
 
 exit 0

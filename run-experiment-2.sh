@@ -53,7 +53,7 @@ generate_permutations() {
       IFS='-'
       echo "${_ARRAY[*]}"
     )
-    echo "Running experiment with passes: $SELECTED_PASSES"
+    echo -e "\nRunning experiment with passes: $SELECTED_PASSES\n"
     
     # Setup and running
     ./gen_combination.sh -b "$DAEDALUS_BRANCH" -u -c --max-slice-params 1 --max-slice-size 20 --max-slice-users 10 \
@@ -63,7 +63,7 @@ generate_permutations() {
       --daedalus "$DAEDALUS" \
       --errors-dbg "$ERRORS_DBG" \
       --lit-results "$LIT_RESULTS" \
-      --passes-order "$SELECTED_PASSES"
+      --selected-passes "$SELECTED_PASSES"
     
     # Comparison report generation
     python "$LLVM_TEST_SUITE/utils/compare.py" \
@@ -158,9 +158,9 @@ else
 fi
 
 # Os baseline setup and running
-# ./gen_baseline.sh -c -w "$WORKERS" -t "$TIMEOUT" \
-#   --llvm-test-suite "$LLVM_TEST_SUITE" \
-#   --lit-results "$LIT_RESULTS"
+./gen_baseline.sh -c -w "$WORKERS" -t "$TIMEOUT" \
+  --llvm-test-suite "$LLVM_TEST_SUITE" \
+  --lit-results "$LIT_RESULTS"
 
 PASSES="daedalus,func-merging,iroutliner"
 IFS=','

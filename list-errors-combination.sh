@@ -46,7 +46,7 @@ Options:
   --print-dots              Print dots after processing (default: no)
   --clear                   Clear output directories before processing (default: no)
   --full-logs               Print full debug logs when calling opt (default: no)
-  --selected-passes <str>   String of selected passes used
+  --selected-passes <str>   String of selected passes used (comma separated)
 EOF
 }
 
@@ -88,6 +88,18 @@ if [[ -z "$BUILD_DIR" || -z "$PLUGIN_DIR" || -z "$RESULTS_DIR" || -z "$SELECTED_
   echo "ERROR: --build-dir, --plugin-dir, --results-dir, and --selected-passes are required." >&2
   usage; exit 1
 fi
+
+IFS=','
+read -r -a PASSES_ARRAY <<< "$SELECTED_PASSES"
+if [[ ${#PASSES_ARRAY[@]} -lt 2 ]]; then
+  echo "Error: At least two passes must be specified in --selected-passes." >&2
+  exit 1
+fi
+
+SEL_PASSES_STR=$(
+IFS='-'
+echo "${PASSES_ARRAY[*]}"
+)
 
 # Compute script and derived paths
 LOG_FILE="$SCRIPT_DIR/list-errors-$SEL_PASSES_STR.log"
@@ -161,7 +173,7 @@ python3 "$BUILD_DIR/../utils/compare.py" \
         -m exec_time \
         -m compile_time \
         "$RESULTS_DIR/baseline.json" \
-        "$RESULTS_DIR/daedalus.json" \
+        "$RESULTS_DIR/$SEL_PASSES_STR.json" \
         > "$COMPARISON_RESULTS"
 echo "Comparison results: $COMPARISON_RESULTS" | tee -a "$LOG_FILE"
 
@@ -199,7 +211,7 @@ while IFS= read -r file; do
   base=$(basename "$file")
   echo -e "\nRunning opt over: ${file/.e.bc/.ll}" | tee -a "$LOG_FILE"
   if [[ "${FULL_LOGS:-false}" == "true" ]]; then
-    if opt -debug-only=daedalus,ProgramSlice,PHIGateAnalyzer -stats -passes=daedalus \
+    if opt -debug-only=daedalus,ProgramSlice,PHIGateAnalyzer -stats -passes="$SELECTED_PASSES" \
       -load-pass-plugin="$PLUGIN_DIR/libdaedalus.so" \
       -S "$src" -disable-output > /dev/null 2> "$BC_LOGS_DIR/$base.log"; then
       echo -e "\tFailed comparison..." | tee -a "$LOG_FILE"
@@ -211,7 +223,7 @@ while IFS= read -r file; do
     fi
     mv "$SCRIPT_DIR"/*.parent_module.ll "$SOURCES_SUCC_DIR/" || true
   else
-    if opt -passes=daedalus \
+    if opt -passes="$SELECTED_PASSES" \
       -load-pass-plugin="$PLUGIN_DIR/libdaedalus.so" \
       -S "$src" -o "$SOURCES_SUCC_DIR/${base/.e.bc/.d.ll}" 2> "$BC_LOGS_DIR/$base.log"; then
       echo -e "\tFailed comparison..." | tee -a "$LOG_FILE"
